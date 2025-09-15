@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.Objects;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -28,6 +29,19 @@ public class FranchiseUseCase {
         return getFranchise(franchiseId)
                 .switchIfEmpty(Mono.error(() -> new GenericError(ErrorType.E0003)))
                 .flatMapMany(franchise -> franchiseRepository.findMostStockedProductByFranchise(franchise.getId()));
+    }
+
+    public Mono<Franchise> updateFranchise(Franchise franchise) {
+        return franchiseRepository.getFranchise(franchise.getId())
+                .switchIfEmpty(Mono.error(() -> new GenericError(ErrorType.E0002)))
+                .flatMap(franchiseDb -> {
+                    if (Objects.nonNull(franchise.getName())) {
+                        franchiseDb.setName(franchise.getName());
+                    }
+                    // Reutilizamos createFranchise ya que su implementación con .save()
+                    // funciona como un "upsert" (actualiza si el ID existe).
+                    return franchiseRepository.createFranchise(franchiseDb);
+                });
     }
 
 }

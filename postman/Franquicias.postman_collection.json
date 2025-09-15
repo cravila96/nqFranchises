@@ -1,0 +1,43 @@
+{
+	"info": {
+		"_postman_id": "66b410c6-7fde-411f-8a6c-2c318435fb60",
+		"name": "Franquicias",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "9747920",
+		"_collection_link": "https://test11-1962.postman.co/workspace/Tets~ec8bd83b-479d-43e2-ae84-6bbd6b57e39f/collection/9747920-66b410c6-7fde-411f-8a6c-2c318435fb60?action=share&source=collection_link&creator=9747920"
+	},
+	"item": [
+		{
+			"name": "crearFranquisia",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"name\": \"Mc donnals32\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/franchises",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"franchises"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}

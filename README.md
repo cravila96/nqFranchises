@@ -1,47 +1,162 @@
-# Proyecto Base Implementando Clean Architecture
+# API de Gestión de Franquicias
 
-## Antes de Iniciar
+Este proyecto es una API RESTful construida con Spring WebFlux para gestionar una red de franquicias, sus sucursales y el inventario de productos. La arquitectura sigue los principios de **Clean Architecture**, separando el dominio del negocio de los detalles de infraestructura.
 
-Empezaremos por explicar los diferentes componentes del proyectos y partiremos de los componentes externos, continuando con los componentes core de negocio (dominio) y por último el inicio y configuración de la aplicación.
+## Cómo Empezar
 
-Lee el artículo [Clean Architecture — Aislando los detalles](https://medium.com/bancolombia-tech/clean-architecture-aislando-los-detalles-4f9530f35d7a)
+Sigue estos pasos para configurar y ejecutar el proyecto en tu entorno local.
 
-# Arquitectura
+### Prerrequisitos
 
-![Clean Architecture](https://miro.medium.com/max/1400/1*ZdlHz8B0-qu9Y-QO3AXR_w.png)
+*   Java 17 o superior.
+*   Gradle 8.0 o superior.
+*   Podman (o Docker) para ejecutar la base de datos.
 
-## Domain
+### 1. Levantar la Base de Datos
 
-Es el módulo más interno de la arquitectura, pertenece a la capa del dominio y encapsula la lógica y reglas del negocio mediante modelos y entidades del dominio.
+La aplicación utiliza una base de datos PostgreSQL. Ejecuta el siguiente comando para iniciar un contenedor con la configuración necesaria:
 
-## Usecases
+```bash
+podman run --rm -d -p 5432:5432 -e POSTGRES_USER=user -e POSTGRES_PASSWORD=pass -e POSTGRES_DB=franchisesdb --name franchises-postgres postgres:15-alpine
+```
 
-Este módulo gradle perteneciente a la capa del dominio, implementa los casos de uso del sistema, define lógica de aplicación y reacciona a las invocaciones desde el módulo de entry points, orquestando los flujos hacia el módulo de entities.
+### 2. Crear las Tablas
 
-## Infrastructure
+Conéctate a la base de datos que acabas de crear (usando tu cliente de base de datos preferido) y ejecuta el siguiente script DDL para crear la estructura de tablas:
 
-### Helpers
+<details>
+  <summary>Ver Script SQL DDL</summary>
+  
+  ```sql
+  -- Tabla para las franquicias 
+  CREATE TABLE IF NOT EXISTS franchises (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL
+  );
+  
+  -- Tabla para las sucursales con relacion con las franquicias
+  CREATE TABLE IF NOT EXISTS branches (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      franchise_id INTEGER NOT NULL,
+      CONSTRAINT fk_franchise
+          FOREIGN KEY (franchise_id)
+          REFERENCES franchises (id)
+  );
+  
+  -- Tabla para los productos con relacion a las sucursales
+  CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      stock INTEGER NOT NULL,
+      branch_id INTEGER NOT NULL,
+      CONSTRAINT fk_branch
+          FOREIGN KEY (branch_id)
+          REFERENCES branches (id)
+  );
+  ```
+</details>
 
-En el apartado de helpers tendremos utilidades generales para los Driven Adapters y Entry Points.
+### 3. Configurar Variables de Entorno
 
-Estas utilidades no están arraigadas a objetos concretos, se realiza el uso de generics para modelar comportamientos
-genéricos de los diferentes objetos de persistencia que puedan existir, este tipo de implementaciones se realizan
-basadas en el patrón de diseño [Unit of Work y Repository](https://medium.com/@krzychukosobudzki/repository-design-pattern-bc490b256006)
+La aplicación se conecta a la base de datos usando las credenciales proporcionadas como variables de entorno. Asegúrate de exportarlas en tu terminal o configurarlas en tu IDE:
 
-Estas clases no puede existir solas y debe heredarse su compartimiento en los **Driven Adapters**
+```bash
+export SPRING_R2DBC_URL=r2dbc:postgresql://localhost:5432/franchisesdb
+export SPRING_R2DBC_USERNAME=user
+export SPRING_R2DBC_PASSWORD=pass
+```
 
-### Driven Adapters
+### 4. Ejecutar la Aplicación
 
-Los driven adapter representan implementaciones externas a nuestro sistema, como lo son conexiones a servicios rest,
-soap, bases de datos, lectura de archivos planos, y en concreto cualquier origen y fuente de datos con la que debamos
-interactuar.
+Finalmente, inicia la aplicación con el siguiente comando de Gradle:
 
-### Entry Points
+```bash
+./gradlew bootRun
+```
 
-Los entry points representan los puntos de entrada de la aplicación o el inicio de los flujos de negocio.
+La API estará disponible en `http://localhost:8080`.
 
-## Application
+## Colección de Postman
 
-Este módulo es el más externo de la arquitectura, es el encargado de ensamblar los distintos módulos, resolver las dependencias y crear los beans de los casos de use (UseCases) de forma automática, inyectando en éstos instancias concretas de las dependencias declaradas. Además inicia la aplicación (es el único módulo del proyecto donde encontraremos la función “public static void main(String[] args)”.
+Para facilitar las pruebas de la API, se incluye una colección de Postman en el proyecto. Puedes importarla siguiendo estos pasos:
 
-**Los beans de los casos de uso se disponibilizan automaticamente gracias a un '@ComponentScan' ubicado en esta capa.**
+1.  En Postman, ve a `File > Import...`.
+2.  Selecciona el archivo ubicado en la raíz del proyecto: `postman/Franchises.postman_collection.json`.
+3.  ¡Listo! Ahora tendrás todos los endpoints listos para usar.
+
+## Endpoints de la API
+
+A continuación se describen los endpoints implementados.
+
+### Crear una Franquicia
+*   **Endpoint:** `POST /api/franchises`
+*   **Descripción:** Registra una nueva franquicia en el sistema.
+*   **Ejemplo:**
+    ```bash
+    curl -X POST http://localhost:8080/api/franchises -H "Content-Type: application/json" -d '{"name": "Mi Franquicia Estrella"}'
+    ```
+
+### Agregar una Sucursal
+*   **Endpoint:** `POST /api/branches`
+*   **Descripción:** Agrega una nueva sucursal a una franquicia existente.
+*   **Ejemplo:**
+    ```bash
+    curl -X POST http://localhost:8080/api/branches -H "Content-Type: application/json" -d '{"name": "Sucursal Centro", "franchiseId": 1}'
+    ```
+
+### Agregar un Producto
+*   **Endpoint:** `POST /api/products`
+*   **Descripción:** Agrega un nuevo producto con su stock a una sucursal específica.
+*   **Ejemplo:**
+    ```bash
+    curl -X POST http://localhost:8080/api/products -H "Content-Type: application/json" -d '{"name": "Café Americano", "stock": 150, "branchId": 1}'
+    ```
+
+### Eliminar un Producto
+*   **Endpoint:** `DELETE /api/products/{productId}`
+*   **Descripción:** Elimina un producto de una sucursal.
+*   **Ejemplo:**
+    ```bash
+    curl -X DELETE http://localhost:8080/api/products/a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6
+    ```
+
+### Actualizar una Franquicia
+*   **Endpoint:** `PATCH /api/franchises/{franchiseId}`
+*   **Descripción:** Permite modificar el nombre de una franquicia existente.
+*   **Ejemplo:**
+    ```bash
+    curl -X PATCH http://localhost:8080/api/franchises/a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6 -H "Content-Type: application/json" -d '{"name": "Mi Franquicia Renovada"}'
+    ```
+
+### Actualizar una Sucursal
+*   **Endpoint:** `PATCH /api/branches/{branchId}`
+*   **Descripción:** Permite modificar el nombre de una sucursal existente.
+*   **Ejemplo:**
+    ```bash
+    curl -X PATCH http://localhost:8080/api/branches/b1c2d3e4-f5g6-h7i8-j9k0-l1m2n3o4p5q6 -H "Content-Type: application/json" -d '{"name": "Sucursal Norte Renovada"}'
+    ```
+
+### Actualizar un Producto
+*   **Endpoint:** `PATCH /api/products/{productId}`
+*   **Descripción:** Permite modificar el nombre y/o el stock de un producto existente.
+*   **Ejemplo:**
+    ```bash
+    curl -X PATCH http://localhost:8080/api/products/a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6 -H "Content-Type: application/json" -d '{"name": "Café Americano Premium", "stock": 200}'
+    ```
+
+### Reporte de Mayor Stock por Sucursal
+*   **Endpoint:** `GET /api/franchises/{franchiseId}/most-stocked-products`
+*   **Descripción:** Devuelve una lista con el producto de mayor stock para cada sucursal de una franquicia específica.
+*   **Ejemplo:**
+    ```bash
+    curl http://localhost:8080/api/franchises/a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6/most-stocked-products
+    ```
+
+## Tecnologías y Arquitectura
+
+*   **Framework:** Spring Boot 3 con Spring WebFlux (Programación Reactiva).
+*   **Lenguaje:** Java 17.
+*   **Base de Datos:** PostgreSQL con R2DBC (Reactive Relational Database Connectivity).
+*   **Arquitectura:** Clean Architecture, separando las responsabilidades en módulos de `domain`, `usecases`, `infrastructure` y `application`.
+*   **API:** Endpoints funcionales con `RouterFunctions` y `Handlers`.
